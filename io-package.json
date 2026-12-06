@@ -1,8 +1,12 @@
 {
   "common": {
     "name": "energie",
-    "version": "0.10.1",
+    "version": "0.10.2",
     "news": {
+      "0.10.2": {
+        "en": "Billing year: meter value as JSON text (e.g. SHRDZM via MQTT) - 1.8.0 is read from it (Wh)",
+        "de": "Jahresabrechnung: Zählerwert als JSON-Text (z. B. SHRDZM über MQTT) - 1.8.0 wird daraus gelesen (Wh)"
+      },
       "0.10.1": {
         "en": "Billing year: start date with a year is accepted; warning in the log when the start or forecast is missing",
         "de": "Jahresabrechnung: Beginn mit Jahreszahl wird angenommen; Warnung im Log, wenn Beginn oder Prognose fehlt"

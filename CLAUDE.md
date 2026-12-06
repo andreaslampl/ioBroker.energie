@@ -130,6 +130,10 @@ all manufacturers (Modbus values need factor/sign), shown in SmartView and VIS-2
 - 0.10.1 field: SmartView showed "nicht eingeschaltet" although the owner ticked it - cleanBill() returned null silently (most likely
   the start was entered with a year, e.g. 01.03.2025, or the forecast was empty). parseDayMonth accepts a year / 1.3 / 1-3, main warns
   what is missing when billUse is ticked. Cause not confirmed.
+- 0.10.1 field log: owner's settings start 01.01., forecast 9522 kWh, meter `mqtt.0.SHRDZM.<id>.<id>.sensor` = SHRDZM reader via MQTT,
+  whose sensor topic is one JSON text with all OBIS values -> 0.10.2 `billJsonImport()` (keys 1.8.0 / 1_8_0 / 1-0:1.8.0(*255), nested
+  up to 3 levels, {value}), Wh unless the object unit is kWh (with factor 1), info log once / warn once when 1.8.0 is missing.
+  Exact SHRDZM payload of the owner not seen yet.
 - Idea (24.11., owner, built in 0.10.0): billing-year check against the supplier's forecast - settings: billing start date,
   forecast kWh (from the annual bill, based on last year), optional monthly partial payment + price; states: used since
   start, expected by today (seasonal: own History months once a year exists, else a typical profile - heat pump = winter

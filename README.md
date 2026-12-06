@@ -173,7 +173,8 @@ heute „dran“ wäre, und rechnet das Jahr hoch.
   aus dem Netz. Linear gerechnet würde jeder Winter „zu viel“ melden. Bis ein ganzes Jahr eigener Werte aufgezeichnet ist,
   gilt ein typischer Verlauf (Haushalt / mit Wärmepumpe / gleichmäßig, wahlweise mit PV) – das sind Richtwerte. Danach
   nimmt der Adapter deine eigenen Monatswerte.
-- **Zählerstand (optional, am genauesten):** Zählerstand 1.8.0 vom Lesekopf am Smart Meter wählen und den Stand zu Beginn
+- **Zählerstand (optional, am genauesten):** Bei Leseköpfen, die alles als JSON-Text liefern (z. B. SHRDZM über MQTT, Datenpunkt `…sensor`), liest der Adapter den Wert 1.8.0 daraus (in Wh).
+   Zählerstand 1.8.0 vom Lesekopf am Smart Meter wählen und den Stand zu Beginn
   des Abrechnungsjahres von der Rechnung eintragen. Ohne Anfangsstand merkt sich der Adapter den ersten Stand und zählt
   den vorher gemessenen Netzbezug dazu; ab dem nächsten Jahreswechsel nimmt er den Stand beim Wechsel. Ohne Zähler zählt
   der gemessene Netzbezug – nur die Tage, an denen der Adapter lief, werden verglichen (`bill.coverage`).
@@ -206,6 +207,9 @@ Zähler-Datenpunkte. Der Tagesverlauf (5-Minuten-Werte, 8 Tage) und die Tagessum
 Datenverzeichnis der Instanz – kein History-Adapter nötig.
 
 ## Changelog
+
+### 0.10.2
+- Jahresabrechnung: Zählerwert als JSON-Text (z. B. SHRDZM über MQTT `…sensor`) – der Bezug 1.8.0 wird daraus gelesen (Wh).
 
 ### 0.10.1
 - Jahresabrechnung: Beginn darf eine Jahreszahl haben (01.03.2025); fehlt Beginn oder Prognose, steht das im Log.

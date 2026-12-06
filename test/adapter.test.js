@@ -275,6 +275,22 @@ test('adapter: billing year from the meter reading, costs, message to SmartView'
     assert.ok(JSON.parse(adapter.val('live')).bill.ready);
 });
 
+test('adapter: billing year reads 1.8.0 from a SHRDZM JSON meter value', async t => {
+    const now = new Date();
+    const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 60);
+    const dd = `${String(start.getDate()).padStart(2, '0')}.${String(start.getMonth() + 1).padStart(2, '0')}.${start.getFullYear()}`;
+    const { adapter } = await start2(t, {
+        billUse: true,
+        billStart: dd,
+        billForecast: 3650,
+        billKind: 'flat',
+        billMeter: 'mqtt.0.SHRDZM.ABC.ABC.sensor',
+        billMeterStart: 10000,
+    });
+    await until(() => adapter.val('bill.status'));
+    assert.ok(adapter.val('bill.used') >= 720 && adapter.val('bill.used') <= 721, adapter.val('bill.used'));
+});
+
 async function start2(t, config) {
     const port = await freePort();
     const adapter = require('../main.js')({ config: { port, ...CONFIG, ...config } });
@@ -285,6 +301,8 @@ async function start2(t, config) {
     adapter.add('go-e.0.nrg.11', 'kW', 1.1);
     // the meter in Wh (unit from the object): 10 720 kWh
     adapter.add('smartmeter.0.1-0:1_8_0__255.value', 'Wh', 10720000);
+    // SHRDZM via MQTT: one JSON text with all OBIS values, 1.8.0 in Wh, no unit on the object
+    adapter.add('mqtt.0.SHRDZM.ABC.ABC.sensor', '', JSON.stringify({ timestamp: '2026-12-06T23:00:00', '1.8.0': '10720000', '2.8.0': '500000', '1.7.0': '800' }));
     adapter.emit('ready');
     await until(() => adapter.val('info.url'));
     t.after(() => new Promise(resolve => adapter.emit('unload', resolve)));

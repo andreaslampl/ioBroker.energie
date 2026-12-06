@@ -57,6 +57,37 @@ const DAY_STATES = {
     selfUse: pct('Self consumption', 'Eigenverbrauch'),
 };
 
+/** grid import 1.8.0 from a JSON text of a meter reader (keys 1.8.0, 1_8_0, 1-0:1.8.0, 1-0:1.8.0*255), else null */
+function billJsonImport(text) {
+    let o;
+    try {
+        o = JSON.parse(text);
+    } catch {
+        return null;
+    }
+    const walk = (x, depth) => {
+        if (!x || typeof x !== 'object' || depth > 3) {
+            return null;
+        }
+        for (const [k, v] of Object.entries(x)) {
+            if (/^(1-0:)?1[._]8[._]0(\*255)?$/.test(k)) {
+                const n = Number(typeof v === 'object' && v ? v.value : String(v).replace(',', '.'));
+                if (Number.isFinite(n)) {
+                    return n;
+                }
+            }
+        }
+        for (const v of Object.values(x)) {
+            const r = walk(v, depth + 1);
+            if (r !== null) {
+                return r;
+            }
+        }
+        return null;
+    };
+    return walk(o, 0);
+}
+
 class Energie extends utils.Adapter {
     constructor(options) {
         super({ ...options, name: 'energie' });
@@ -386,11 +417,30 @@ class Energie extends utils.Adapter {
     }
 
     billMeterValue(val) {
+        // readers like SHRDZM publish one JSON text with all OBIS values ({"1.8.0": "12345678", ...} in Wh)
+        let fromJson = false;
+        if (typeof val === 'string' && val.trim().startsWith('{')) {
+            const v = billJsonImport(val);
+            if (v === null) {
+                if (!this.billJsonWarned) {
+                    this.billJsonWarned = true;
+                    this.log.warn(`Jahresabrechnung: im Zähler-Datenpunkt ${this.cfg.bill.meter} steht JSON ohne 1.8.0 - bitte den Datenpunkt mit dem Bezug (1.8.0) wählen`);
+                }
+                return;
+            }
+            if (!this.billJsonInfo) {
+                this.billJsonInfo = true;
+                this.log.info(`Jahresabrechnung: Zählerstand 1.8.0 aus dem JSON gelesen (${v}${this.cfg.bill.meterScale === 1 && !/^kwh$/i.test(this.billUnit || '') ? ' Wh' : ''})`);
+            }
+            val = v;
+            fromJson = true;
+        }
         const n = typeof val === 'number' ? val : Number(String(val === null || val === undefined ? '' : val).replace(',', '.'));
         if (val === null || val === undefined || val === '' || !Number.isFinite(n) || n <= 0) {
             return;
         }
-        const wh = /^wh$/i.test(this.billUnit || '') && this.cfg.bill.meterScale === 1;
+        // JSON from a reader: Wh (SHRDZM) unless the object says kWh
+        const wh = (fromJson ? !/^kwh$/i.test(this.billUnit || '') : /^wh$/i.test(this.billUnit || '')) && this.cfg.bill.meterScale === 1;
         this.billMeter = wh ? n / 1000 : n * this.cfg.bill.meterScale;
     }
 
