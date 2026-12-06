@@ -207,6 +207,9 @@ Datenverzeichnis der Instanz – kein History-Adapter nötig.
 
 ## Changelog
 
+### 0.10.1
+- Jahresabrechnung: Beginn darf eine Jahreszahl haben (01.03.2025); fehlt Beginn oder Prognose, steht das im Log.
+
 ### 0.10.0
 - Jahresabrechnung: Netzbezug gegen die Prognose des Lieferanten (nach Jahreszeit), Hochrechnung, Kosten, Nachricht.
 

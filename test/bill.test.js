@@ -127,3 +127,10 @@ test('bill: own profile only with a full year', () => {
     assert.match(new Bill(cfg).weights(full).label, /eigene Werte/);
     assert.match(new Bill({ ...cfg, own: false }).weights(full).label, /typisch mit Wärmepumpe/);
 });
+
+test('bill: start date may carry a year (copied from the bill)', () => {
+    const { parseDayMonth } = require('../lib/model');
+    assert.deepStrictEqual(parseDayMonth('01.03.2025'), { d: 1, m: 3 });
+    assert.deepStrictEqual(parseDayMonth('1.3'), { d: 1, m: 3 });
+    assert.strictEqual(parseDayMonth('31.02.'), null);
+});

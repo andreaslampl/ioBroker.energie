@@ -4,7 +4,7 @@ const os = require('node:os');
 const fs = require('node:fs');
 const path = require('node:path');
 const utils = require('@iobroker/adapter-core');
-const { pluggedValue, cleanConfig, inputs, convert, snapshot, Day, History, Surplus, Charger, MODES, hpRunning, dateKey, HotWater, HW_REASONS, Bill } = require('./lib/model');
+const { pluggedValue, cleanConfig, inputs, convert, snapshot, Day, History, Surplus, Charger, MODES, hpRunning, dateKey, HotWater, HW_REASONS, Bill, parseDayMonth } = require('./lib/model');
 const { FlowServer } = require('./lib/server');
 
 const TICK_MS = 2000;
@@ -104,6 +104,16 @@ class Energie extends utils.Adapter {
         }
         if (this.cfg.bill) {
             await this.startBill();
+        } else if (this.config.billUse) {
+            // ticked but not usable: say what is missing (otherwise SmartView only shows "nicht eingeschaltet")
+            const miss = [];
+            if (!parseDayMonth(this.config.billStart)) {
+                miss.push(`Beginn "${this.config.billStart || ''}" (Format TT.MM., z. B. 01.03.)`);
+            }
+            if (!(Number(this.config.billForecast) > 0)) {
+                miss.push('Prognose in kWh');
+            }
+            this.log.warn(`Jahresabrechnung ist angehakt, aber es fehlt: ${miss.join(', ')}`);
         }
 
         const port = Number(this.config.port) || 8101;

@@ -1,8 +1,12 @@
 {
   "common": {
     "name": "energie",
-    "version": "0.10.0",
+    "version": "0.10.1",
     "news": {
+      "0.10.1": {
+        "en": "Billing year: start date with a year is accepted; warning in the log when the start or forecast is missing",
+        "de": "Jahresabrechnung: Beginn mit Jahreszahl wird angenommen; Warnung im Log, wenn Beginn oder Prognose fehlt"
+      },
       "0.10.0": {
         "en": "Billing year: grid import compared with the supplier's forecast (by season), projection, costs, message",
         "de": "Jahresabrechnung: Netzbezug im Vergleich zur Prognose des Lieferanten (nach Jahreszeit), Hochrechnung, Kosten, Nachricht"

@@ -127,6 +127,9 @@ all manufacturers (Modbus values need factor/sign), shown in SmartView and VIS-2
   ready from 2 % of the forecast; money (cost, paid, result + credit / - back payment, fitting installment); warn once above warnPct,
   re-armed 3 points below; saved in energie.json `bill`. main `updateBill()` every 60 s -> `bill.*`, `billNotify()` (JSON {title, text}
   for smartview.N.push.message), live.bill. Unit + adapter tests. Not yet on the owner's ioBroker / smart meter reader.
+- 0.10.1 field: SmartView showed "nicht eingeschaltet" although the owner ticked it - cleanBill() returned null silently (most likely
+  the start was entered with a year, e.g. 01.03.2025, or the forecast was empty). parseDayMonth accepts a year / 1.3 / 1-3, main warns
+  what is missing when billUse is ticked. Cause not confirmed.
 - Idea (24.11., owner, built in 0.10.0): billing-year check against the supplier's forecast - settings: billing start date,
   forecast kWh (from the annual bill, based on last year), optional monthly partial payment + price; states: used since
   start, expected by today (seasonal: own History months once a year exists, else a typical profile - heat pump = winter
