@@ -1,8 +1,12 @@
 {
   "common": {
     "name": "energie",
-    "version": "0.9.1",
+    "version": "0.10.0",
     "news": {
+      "0.10.0": {
+        "en": "Billing year: grid import compared with the supplier's forecast (by season), projection, costs, message",
+        "de": "Jahresabrechnung: Netzbezug im Vergleich zur Prognose des Lieferanten (nach Jahreszeit), Hochrechnung, Kosten, Nachricht"
+      },
       "0.9.1": {
         "en": "Page /flow: the day values follow the day chosen with ‹ ›",
         "de": "Seite /flow: Die Tageswerte springen mit dem Tag mit, der mit ‹ › gewählt ist"
@@ -218,6 +222,21 @@
     "hwImport": 500,
     "hwOffDelay": 10,
     "hwLatest": "",
+    "billUse": false,
+    "billStart": "01.01.",
+    "billForecast": "",
+    "billKind": "household",
+    "billPv": false,
+    "billOwn": true,
+    "billMeter": "",
+    "billMeterScale": 1,
+    "billMeterStart": "",
+    "billPrice": "",
+    "billFee": "",
+    "billInstallment": "",
+    "billInstallments": 12,
+    "billWarnPct": 10,
+    "billNotify": "",
     "wbHpKind": "auto",
     "wbHpOff": "0",
     "wbCarSocScale": 1,

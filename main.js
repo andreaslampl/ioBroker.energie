@@ -4,7 +4,7 @@ const os = require('node:os');
 const fs = require('node:fs');
 const path = require('node:path');
 const utils = require('@iobroker/adapter-core');
-const { pluggedValue, cleanConfig, inputs, convert, snapshot, Day, History, Surplus, Charger, MODES, hpRunning, dateKey, HotWater, HW_REASONS } = require('./lib/model');
+const { pluggedValue, cleanConfig, inputs, convert, snapshot, Day, History, Surplus, Charger, MODES, hpRunning, dateKey, HotWater, HW_REASONS, Bill } = require('./lib/model');
 const { FlowServer } = require('./lib/server');
 
 const TICK_MS = 2000;
@@ -101,6 +101,9 @@ class Energie extends utils.Adapter {
         }
         if (this.cfg.hotwater) {
             await this.startHotWater();
+        }
+        if (this.cfg.bill) {
+            await this.startBill();
         }
 
         const port = Number(this.config.port) || 8101;
@@ -349,6 +352,84 @@ class Energie extends utils.Adapter {
         return clean;
     }
 
+    // ---------------- billing year ----------------
+
+    async startBill() {
+        const b = this.cfg.bill;
+        this.bill = new Bill(b, this.billSaved);
+        this.billMeter = null;
+        if (b.meter) {
+            const obj = await this.getForeignObjectAsync(b.meter).catch(() => null);
+            if (!obj) {
+                this.log.warn(`Jahresabrechnung: Zähler-Datenpunkt ${b.meter} gibt es nicht - es wird der gemessene Netzbezug verwendet`);
+            }
+            // a meter in Wh with factor 1 is read as kWh
+            this.billUnit = (obj && obj.common && obj.common.unit) || '';
+            await this.subscribeForeignStatesAsync(b.meter);
+            const st = await this.getForeignStateAsync(b.meter).catch(() => null);
+            this.billMeterValue(st ? st.val : null);
+        }
+        this.log.info(
+            `Jahresabrechnung: ab ${String(b.start.d).padStart(2, '0')}.${String(b.start.m).padStart(2, '0')}., Prognose ${b.forecast} kWh, ` +
+                `${b.meter ? `Zähler ${b.meter}` : 'gemessener Netzbezug'}`,
+        );
+    }
+
+    billMeterValue(val) {
+        const n = typeof val === 'number' ? val : Number(String(val === null || val === undefined ? '' : val).replace(',', '.'));
+        if (val === null || val === undefined || val === '' || !Number.isFinite(n) || n <= 0) {
+            return;
+        }
+        const wh = /^wh$/i.test(this.billUnit || '') && this.cfg.bill.meterScale === 1;
+        this.billMeter = wh ? n / 1000 : n * this.cfg.bill.meterScale;
+    }
+
+    async updateBill(now = Date.now()) {
+        if (!this.bill) {
+            return;
+        }
+        const r = this.bill.update({ now, days: this.history.days, today: this.day ? this.day.summary().import : 0, meter: this.billMeter });
+        this.billRes = r;
+        const m = r.money || {};
+        await this.put('bill.period', `${r.from.split('-').reverse().join('.')} – ${r.to.split('-').reverse().join('.')}`);
+        await this.put('bill.used', r.used);
+        await this.put('bill.expected', r.expected);
+        await this.put('bill.forecast', r.forecast);
+        await this.put('bill.projection', r.projection);
+        await this.put('bill.diff', r.diff);
+        await this.put('bill.diffPct', r.diffPct);
+        await this.put('bill.coverage', r.coverage);
+        await this.put('bill.status', r.status);
+        await this.put('bill.profile', `${r.profile} · ${r.source}`);
+        if (this.cfg.bill.price > 0) {
+            await this.put('bill.costSoFar', m.costSoFar ?? null);
+            await this.put('bill.paidSoFar', m.paidSoFar ?? null);
+            await this.put('bill.costProjected', m.costProjected ?? null);
+            await this.put('bill.result', m.result ?? null);
+            await this.put('bill.fitInstallment', m.fitInstallment ?? null);
+        }
+        if (r.warn) {
+            this.log.info(`Jahresabrechnung: ${r.warn}`);
+            await this.billNotify(r.warn);
+            this.save();
+        }
+    }
+
+    /** message to the target data point: JSON {title, text} for smartview.N.push.message, else the text */
+    async billNotify(text) {
+        const target = this.cfg.bill.notify;
+        if (!target) {
+            return;
+        }
+        const title = 'Stromverbrauch über Plan';
+        const val = /^smartview\.\d+\.push\.message$/.test(target) ? JSON.stringify({ title, text }) : `${title}: ${text}`;
+        try {
+            await this.setForeignStateAsync(target, val, false);
+        } catch (err) {
+            this.log.warn(`Jahresabrechnung: Nachricht an ${target} nicht möglich: ${err.message}`);
+        }
+    }
+
     // ---------------- persistence ----------------
 
     load() {
@@ -360,6 +441,7 @@ class Energie extends utils.Adapter {
         }
         this.history = new History(data.history);
         this.hwSaved = data.hotwater || {};
+        this.billSaved = data.bill || {};
         const today = dateKey(Date.now());
         const day = data.day && data.day.date ? new Day(data.day.date, data.day) : null;
         if (day && day.date === today) {
@@ -375,7 +457,7 @@ class Energie extends utils.Adapter {
 
     save() {
         try {
-            fs.writeFileSync(`${this.file}.tmp`, JSON.stringify({ day: this.day, history: this.history, hotwater: this.hw ? this.hw.saved() : undefined }));
+            fs.writeFileSync(`${this.file}.tmp`, JSON.stringify({ day: this.day, history: this.history, hotwater: this.hw ? this.hw.saved() : undefined, bill: this.bill ? this.bill.saved() : undefined }));
             fs.renameSync(`${this.file}.tmp`, this.file);
         } catch (err) {
             this.log.warn(`Cannot save ${this.file}: ${err.message}`);
@@ -469,6 +551,34 @@ class Energie extends utils.Adapter {
             await state('hotwater.status', { type: 'string', role: 'text', read: true, write: false, name: { en: 'Hot water control', de: 'Warmwasser-Regelung' } });
             await state('hotwater.temp', { type: 'number', role: 'value.temperature', unit: '°C', read: true, write: false, name: { en: 'Boiler temperature', de: 'Boilertemperatur' } });
         }
+        if (this.cfg.bill) {
+            await channel('bill', 'Jahresabrechnung', 'Billing year');
+            const b = this.cfg.bill;
+            await state('bill.period', { type: 'string', role: 'text', read: true, write: false, name: { en: 'Billing year', de: 'Abrechnungsjahr' } });
+            await state('bill.used', kwh('Grid import since the start of the billing year', 'Netzbezug seit Beginn des Abrechnungsjahres'));
+            await state('bill.expected', kwh('Expected by today (forecast, seasonal)', 'Bis heute erwartet (Prognose, nach Jahreszeit)'));
+            await state('bill.forecast', kwh('Forecast of the supplier for the year', 'Prognose des Lieferanten fürs Jahr'));
+            await state('bill.projection', kwh('Projection for the whole year', 'Hochrechnung fürs ganze Jahr'));
+            await state('bill.diff', kwh('Projection minus forecast', 'Hochrechnung minus Prognose'));
+            await state('bill.diffPct', pct('Above (+) / below (-) plan', 'Über (+) / unter (-) Plan'));
+            await state('bill.coverage', pct('Share of the time with data', 'Anteil der Zeit mit Daten'));
+            await state('bill.status', { type: 'string', role: 'text', read: true, write: false, name: { en: 'Billing year summary', de: 'Jahresabrechnung Zusammenfassung' } });
+            await state('bill.profile', { type: 'string', role: 'text', read: true, write: false, name: { en: 'Profile and source used', de: 'Verwendetes Profil und Quelle' } });
+            const money = (en, de) => ({ type: 'number', role: 'value', unit: '€', read: true, write: false, name: { en, de } });
+            if (b.price > 0) {
+                await state('bill.costSoFar', money('Cost so far (energy + share of the fee)', 'Kosten bisher (Energie + Anteil Grundgebühr)'));
+                await state('bill.paidSoFar', money('Partial payments so far', 'Teilbeträge bisher bezahlt'));
+                await state('bill.costProjected', money('Projected cost of the year', 'Hochgerechnete Jahreskosten'));
+                await state('bill.result', money('Expected credit (+) / back payment (-)', 'Erwartetes Guthaben (+) / Nachzahlung (-)'));
+                await state('bill.fitInstallment', money('Partial payment that would fit', 'Passender Teilbetrag'));
+            } else {
+                for (const id of ['costSoFar', 'paidSoFar', 'costProjected', 'result', 'fitInstallment']) {
+                    await this.delObjectAsync(`bill.${id}`).catch(() => {});
+                }
+            }
+        } else {
+            await this.delObjectAsync('bill', { recursive: true }).catch(() => {});
+        }
         await state('live', { type: 'string', role: 'json', read: true, write: false, name: { en: 'Live values (JSON, for SmartView)', de: 'Live-Werte (JSON, für SmartView)' } });
         // consumers: own folder per consumer; old ones are removed
         const ids = new Set(this.cfg.consumers.map(c => c.id));
@@ -529,6 +639,9 @@ class Energie extends utils.Adapter {
                     this.setState('hotwater.chargeNow', false, true).catch(() => {});
                 }
             }
+        }
+        if (this.cfg && this.cfg.bill && this.bill && id === this.cfg.bill.meter) {
+            this.billMeterValue(state ? state.val : null);
         }
         const w = this.cfg && this.cfg.wallbox;
         if (!w) {
@@ -599,6 +712,10 @@ class Energie extends utils.Adapter {
         if (this.hw) {
             await this.controlHotWater(s);
         }
+        if (this.bill && (!this.billAt || s.ts - this.billAt >= 60000)) {
+            this.billAt = s.ts;
+            await this.updateBill(s.ts);
+        }
         await this.put('info.connection', this.inputs.length > 0 && s.missing.length === 0);
         const live = this.live();
         await this.put('live', JSON.stringify(live));
@@ -616,6 +733,7 @@ class Energie extends utils.Adapter {
         }
         this.day = new Day(dateKey(ts));
         this.prev = null;
+        this.billAt = 0;
         this.save();
         this.log.info(`Day ${summary.date}: PV ${summary.pv} kWh, consumed ${summary.house} kWh, import ${summary.import} kWh, export ${summary.export} kWh, autarky ${summary.autarky ?? '-'} %`);
     }
@@ -633,7 +751,9 @@ class Energie extends utils.Adapter {
             const soc = Math.max(0, Math.min(100, Math.round(this.wb.carSoc)));
             s = { ...s, consumers: (s.consumers || []).map(c => (c.id === w.consumer ? { ...c, soc } : c)) };
         }
-        return { s, today: this.day ? this.day.summary() : null, surplus: this.sur || null, view: this.cfg.view, wallbox, hotwater: hw };
+        const b = this.billRes;
+        const bill = b ? { used: b.used, expected: b.expected, forecast: b.forecast, projection: b.projection, diffPct: b.diffPct, result: b.money ? b.money.result : null, status: b.status, ready: b.ready } : null;
+        return { s, today: this.day ? this.day.summary() : null, surplus: this.sur || null, view: this.cfg.view, wallbox, hotwater: hw, bill };
     }
 
     /** chart data of a day (today when no date) */

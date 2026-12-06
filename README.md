@@ -162,6 +162,29 @@ Zur Sicherheit wird nach „Spätestens beenden nach“ (Standard 180 min) immer
 Wärmepumpe, wie sie ist). Für die Ochsner (ochsner-web2com): Datenpunkt der Warmwasser-Betriebsart wählen, die Werte für
 Automatik und Normal stehen in deren Texten (Objekt → Werte).
 
+## Jahresabrechnung – liege ich im Plan?
+
+Der Lieferant rechnet die Teilbeträge aus der Prognose der letzten Jahresabrechnung. Der Reiter **Jahresabrechnung**
+vergleicht laufend, was du seit Beginn des Abrechnungsjahres aus dem Netz bezogen hast, mit dem, was laut Prognose bis
+heute „dran“ wäre, und rechnet das Jahr hoch.
+
+- **Beginn** (z. B. 01.03.) und **Prognose in kWh** stehen auf der Jahresabrechnung.
+- **Nach Jahreszeit:** Eine Wärmepumpe braucht im Winter ein Vielfaches vom Sommer, mit PV kommt im Sommer kaum etwas
+  aus dem Netz. Linear gerechnet würde jeder Winter „zu viel“ melden. Bis ein ganzes Jahr eigener Werte aufgezeichnet ist,
+  gilt ein typischer Verlauf (Haushalt / mit Wärmepumpe / gleichmäßig, wahlweise mit PV) – das sind Richtwerte. Danach
+  nimmt der Adapter deine eigenen Monatswerte.
+- **Zählerstand (optional, am genauesten):** Zählerstand 1.8.0 vom Lesekopf am Smart Meter wählen und den Stand zu Beginn
+  des Abrechnungsjahres von der Rechnung eintragen. Ohne Anfangsstand merkt sich der Adapter den ersten Stand und zählt
+  den vorher gemessenen Netzbezug dazu; ab dem nächsten Jahreswechsel nimmt er den Stand beim Wechsel. Ohne Zähler zählt
+  der gemessene Netzbezug – nur die Tage, an denen der Adapter lief, werden verglichen (`bill.coverage`).
+- **Kosten (optional):** Preis pro kWh (brutto, Energie + Netz), Fixkosten pro Jahr, Teilbetrag und Anzahl der
+  Teilbeträge → erwartete Nachzahlung / Guthaben und der passende Teilbetrag.
+- **Nachricht:** Liegt die Hochrechnung um mehr als die eingestellten % über der Prognose, kommt einmal eine Nachricht,
+  z. B. an `smartview.0.push.message` (Push, Telegram, WhatsApp über SmartView). Erneut erst, wenn sie zwischendurch wieder
+  darunter war. In den ersten Wochen (unter 2 % der Jahresprognose) wird noch nichts bewertet.
+
+In SmartView zeigt eine Wert- oder Mehrfachwert-Kachel z. B. `bill.status`, `bill.diffPct` und `bill.result`.
+
 ## Datenpunkte
 
 | Datenpunkt | Inhalt |
@@ -174,6 +197,8 @@ Automatik und Normal stehen in deren Texten (Objekt → Werte).
 | `wallbox.hpPriority`, `wallbox.peakLimit` (schreibbar) | Wärmepumpen-Vorrang ein/aus, Bezugsgrenze in kW (0 = aus) |
 | `wallbox.mode` (schreibbar), `wallbox.status`, `wallbox.target`, `wallbox.available`, `wallbox.urgent` | Wallbox: Modus, was die Regelung macht, vorgegebener Strom (A), verfügbare Leistung (W), „würde nicht rechtzeitig voll“ |
 | `hotwater.active` (schreibbar), `hotwater.chargeNow` (Taste), `hotwater.charging`, `hotwater.reason`, `hotwater.status`, `hotwater.temp` | Warmwasser: Regelung an/aus, jetzt laden, lädt gerade, warum, was die Regelung macht, Boilertemperatur |
+| `bill.status`, `bill.used`, `bill.expected`, `bill.forecast`, `bill.projection`, `bill.diff`, `bill.diffPct`, `bill.coverage`, `bill.period`, `bill.profile` | Jahresabrechnung: Zusammenfassung, Bezug bisher, bis heute erwartet, Prognose, Hochrechnung, Abweichung (kWh / %), aufgezeichneter Anteil |
+| `bill.costSoFar`, `bill.paidSoFar`, `bill.costProjected`, `bill.result`, `bill.fitInstallment` | mit Preis: Kosten bisher, Teilbeträge bisher, Jahreskosten hochgerechnet, Guthaben (+) / Nachzahlung (−), passender Teilbetrag (€) |
 | `live` | alle Werte als JSON (für SmartView) |
 
 Die Tageswerte rechnet der Adapter selbst aus den Leistungen (alle 2 Sekunden); dafür braucht es keine
@@ -181,6 +206,9 @@ Zähler-Datenpunkte. Der Tagesverlauf (5-Minuten-Werte, 8 Tage) und die Tagessum
 Datenverzeichnis der Instanz – kein History-Adapter nötig.
 
 ## Changelog
+
+### 0.10.0
+- Jahresabrechnung: Netzbezug gegen die Prognose des Lieferanten (nach Jahreszeit), Hochrechnung, Kosten, Nachricht.
 
 ### 0.8.0
 - Warmwasser-Regelung: Automatik ↔ Normal bei Überschuss, zu kalt, spätestens um, von Hand.

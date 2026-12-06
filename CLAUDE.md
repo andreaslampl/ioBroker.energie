@@ -118,7 +118,16 @@ all manufacturers (Modbus values need factor/sign), shown in SmartView and VIS-2
   from `day.summary` for past days (live only while today is shown); the small dayStats line under the chart is gone.
   Field: confirmed by the owner ("Funktioniert wie immer Perfekt").
 
-- Idea (24.11., owner, not ordered yet): billing-year check against the supplier's forecast - settings: billing start date,
+- 0.10.0 billing year (owner asked for the idea below): `cleanBill()` (billUse, billStart DD.MM., billForecast kWh, billKind
+  household|heatpump|flat + billPv, billOwn, optional billMeter (1.8.0, Wh by object unit, billMeterScale) + billMeterStart, billPrice,
+  billFee, billInstallment(s), billWarnPct, billNotify), model `Bill`: per-day weights by month (`BILL_PROFILES` x `PV_SHARE` - rough
+  guide values; `ownProfile()` from History.days once every month has >= 20 days), expected = forecast x weight share of the counted
+  days, ratio used/expected -> projection; meter base: settings value (applied when changed) > reading at the change of year (adapter
+  running within 2 days) > first reading + measured import of the days before; without meter only recorded days count (coverage);
+  ready from 2 % of the forecast; money (cost, paid, result + credit / - back payment, fitting installment); warn once above warnPct,
+  re-armed 3 points below; saved in energie.json `bill`. main `updateBill()` every 60 s -> `bill.*`, `billNotify()` (JSON {title, text}
+  for smartview.N.push.message), live.bill. Unit + adapter tests. Not yet on the owner's ioBroker / smart meter reader.
+- Idea (24.11., owner, built in 0.10.0): billing-year check against the supplier's forecast - settings: billing start date,
   forecast kWh (from the annual bill, based on last year), optional monthly partial payment + price; states: used since
   start, expected by today (seasonal: own History months once a year exists, else a typical profile - heat pump = winter
   heavy, linear would warn wrongly in winter), projection to the end, difference in kWh / EUR; push via SmartView when

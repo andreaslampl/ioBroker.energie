@@ -245,3 +245,48 @@ test('adapter: hot water switches the heat pump to Normal and back to Automatik'
     await until(() => adapter.writes.at(-1).val === 1);
     assert.equal(JSON.parse(adapter.val('live')).hotwater.status, 'Regelung aus');
 });
+
+test('adapter: billing year from the meter reading, costs, message to SmartView', async t => {
+    const now = new Date();
+    // billing year started 60 days ago (flat profile): 10 kWh a day expected, the meter says 12
+    const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 60);
+    const dd = `${String(start.getDate()).padStart(2, '0')}.${String(start.getMonth() + 1).padStart(2, '0')}.`;
+    const { adapter } = await start2(t, {
+        billUse: true,
+        billStart: dd,
+        billForecast: 3650,
+        billKind: 'flat',
+        billMeter: 'smartmeter.0.1-0:1_8_0__255.value',
+        billMeterStart: 10000,
+        billPrice: 0.25,
+        billInstallment: 80,
+        billWarnPct: 10,
+        billNotify: 'smartview.0.push.message',
+    });
+    await until(() => adapter.val('bill.status'));
+    assert.ok(adapter.val('bill.used') >= 720 && adapter.val('bill.used') <= 721, adapter.val('bill.used'));
+    assert.ok(adapter.val('bill.diffPct') > 15, adapter.val('bill.diffPct'));
+    assert.match(adapter.val('bill.status'), /über Plan/);
+    assert.ok(adapter.val('bill.result') < 0, 'back payment');
+    const msg = adapter.writes.find(w => w.id === 'smartview.0.push.message');
+    assert.ok(msg, 'message sent');
+    assert.equal(JSON.parse(msg.val).title, 'Stromverbrauch über Plan');
+    assert.equal(msg.ack, false);
+    assert.ok(JSON.parse(adapter.val('live')).bill.ready);
+});
+
+async function start2(t, config) {
+    const port = await freePort();
+    const adapter = require('../main.js')({ config: { port, ...CONFIG, ...config } });
+    adapter.add('modbus.0.holdingRegisters.40083_PV', '', 520);
+    adapter.add('shelly.0.em3.Total_Power', 'W', -1800);
+    adapter.add('modbus.0.holdingRegisters.40100_Batterie', '', 1000);
+    adapter.add('modbus.0.holdingRegisters.40102_SOC', '%', 765);
+    adapter.add('go-e.0.nrg.11', 'kW', 1.1);
+    // the meter in Wh (unit from the object): 10 720 kWh
+    adapter.add('smartmeter.0.1-0:1_8_0__255.value', 'Wh', 10720000);
+    adapter.emit('ready');
+    await until(() => adapter.val('info.url'));
+    t.after(() => new Promise(resolve => adapter.emit('unload', resolve)));
+    return { adapter };
+}

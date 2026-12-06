@@ -1467,6 +1467,194 @@
         }
       }
     },
+    "_bill": {
+      "type": "panel",
+      "label": "Billing year",
+      "items": {
+        "billHelp": {
+          "type": "staticText",
+          "text": "Billing year: compares your grid import since the start of the billing year with the supplier's forecast (from the last annual bill) - by season, so a winter with the heat pump does not look like too much. Results in energie.0.bill.*; optional message when the projection is clearly above the forecast.",
+          "xs": 12
+        },
+        "billUse": {
+          "type": "checkbox",
+          "label": "Check the billing year",
+          "default": false,
+          "xs": 12,
+          "newLine": true
+        },
+        "billStart": {
+          "type": "text",
+          "label": "Start of the billing year (DD.MM.)",
+          "help": "e.g. 01.03. - see the annual bill",
+          "default": "01.01.",
+          "hidden": "!data.billUse",
+          "xs": 6,
+          "sm": 3,
+          "newLine": true
+        },
+        "billForecast": {
+          "type": "number",
+          "label": "Forecast for the year (kWh)",
+          "help": "the supplier's forecast / last year's consumption from the bill",
+          "min": 0,
+          "max": 1000000,
+          "hidden": "!data.billUse",
+          "xs": 6,
+          "sm": 3
+        },
+        "billKind": {
+          "type": "select",
+          "label": "Typical consumption over the year",
+          "help": "used until a full year of own values is recorded",
+          "default": "household",
+          "options": [
+            {
+              "label": "Household",
+              "value": "household"
+            },
+            {
+              "label": "With heat pump (much more in winter)",
+              "value": "heatpump"
+            },
+            {
+              "label": "Even",
+              "value": "flat"
+            }
+          ],
+          "hidden": "!data.billUse",
+          "xs": 12,
+          "sm": 6,
+          "newLine": true
+        },
+        "billPv": {
+          "type": "checkbox",
+          "label": "With PV (less import in summer)",
+          "default": false,
+          "hidden": "!data.billUse",
+          "xs": 12,
+          "sm": 3
+        },
+        "billOwn": {
+          "type": "checkbox",
+          "label": "Own values once a full year is recorded",
+          "default": true,
+          "hidden": "!data.billUse",
+          "xs": 12,
+          "sm": 3
+        },
+        "billMeterHeader": {
+          "type": "header",
+          "text": "Electricity meter (optional)",
+          "size": 4,
+          "hidden": "!data.billUse"
+        },
+        "billMeterHelp": {
+          "type": "staticText",
+          "text": "Most exact: the meter reading 1.8.0 (import) from a reader on the smart meter's customer interface. Without it, the grid import measured by this adapter is used (only the days it ran).",
+          "hidden": "!data.billUse",
+          "xs": 12
+        },
+        "billMeter": {
+          "type": "objectId",
+          "label": "Meter reading import (1.8.0)",
+          "hidden": "!data.billUse",
+          "xs": 12,
+          "sm": 6,
+          "newLine": true
+        },
+        "billMeterScale": {
+          "type": "number",
+          "label": "Factor to kWh",
+          "help": "1 = kWh (Wh is detected by the unit); e.g. 0.001 for Wh without unit",
+          "default": 1,
+          "hidden": "!data.billUse || !data.billMeter",
+          "xs": 6,
+          "sm": 3
+        },
+        "billMeterStart": {
+          "type": "number",
+          "label": "Meter reading at the start of the billing year (kWh)",
+          "help": "from the annual bill; empty = the adapter remembers it itself (from the next change of year)",
+          "hidden": "!data.billUse || !data.billMeter",
+          "xs": 6,
+          "sm": 3
+        },
+        "billMoneyHeader": {
+          "type": "header",
+          "text": "Costs (optional)",
+          "size": 4,
+          "hidden": "!data.billUse"
+        },
+        "billPrice": {
+          "type": "number",
+          "label": "Price per kWh (€, gross, energy + grid)",
+          "help": "empty = no costs",
+          "min": 0,
+          "max": 5,
+          "step": 0.001,
+          "hidden": "!data.billUse",
+          "xs": 6,
+          "sm": 3,
+          "newLine": true
+        },
+        "billFee": {
+          "type": "number",
+          "label": "Fixed fees per year (€)",
+          "help": "base price, meter fee ...",
+          "min": 0,
+          "max": 100000,
+          "hidden": "!data.billUse",
+          "xs": 6,
+          "sm": 3
+        },
+        "billInstallment": {
+          "type": "number",
+          "label": "Partial payment (€)",
+          "min": 0,
+          "max": 100000,
+          "hidden": "!data.billUse",
+          "xs": 6,
+          "sm": 3
+        },
+        "billInstallments": {
+          "type": "number",
+          "label": "Partial payments per year",
+          "default": 12,
+          "min": 1,
+          "max": 12,
+          "hidden": "!data.billUse",
+          "xs": 6,
+          "sm": 3
+        },
+        "billNotifyHeader": {
+          "type": "header",
+          "text": "Message",
+          "size": 4,
+          "hidden": "!data.billUse"
+        },
+        "billWarnPct": {
+          "type": "number",
+          "label": "Message when the projection is above the forecast by (%)",
+          "help": "0 = no message; once, again only after it dropped below",
+          "default": 10,
+          "min": 0,
+          "max": 100,
+          "hidden": "!data.billUse",
+          "xs": 12,
+          "sm": 6,
+          "newLine": true
+        },
+        "billNotify": {
+          "type": "objectId",
+          "label": "Send the message to",
+          "help": "e.g. smartview.0.push.message (push / Telegram / WhatsApp via SmartView)",
+          "hidden": "!data.billUse",
+          "xs": 12,
+          "sm": 6
+        }
+      }
+    },
     "_view": {
       "type": "panel",
       "label": "Appearance",
